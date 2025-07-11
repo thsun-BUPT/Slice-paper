@@ -265,16 +265,16 @@ def select_slice(fuzhu_index):
     """
     slice_index=0
     if fuzhu_index >= 95:
-        # 95%及以上匹配度选择100编码器
+        # 95%及以上匹配度选择100编码器.
         slice_index = 0
     elif  85 <= fuzhu_index <95 :
-        # 85%-95%匹配度选择90编码器
+        # 85%-95%匹配度选择90编码器.
         slice_index = 1 
     elif  75 <= fuzhu_index <85 :
-         # 75%-85%匹配度选择80编码器
+         # 75%-85%匹配度选择80编码器.
         slice_index = 2 
     else:
-        slice_index = 3 # 低于75%匹配度选择70编码器
+        slice_index = 3 # 低于75%匹配度选择70编码器.
     return slice_index
 
 
