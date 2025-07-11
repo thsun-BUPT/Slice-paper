@@ -256,7 +256,7 @@ def count_duplicate_keys(file2_path):
     knowledge_match= 100*len(common_keys)/len(set1)
     return knowledge_match
 
-def select_slice(fuzhu_index):
+def select_slice(sem_NSSAI):
     """
     根据知识匹配度选择编码器。
     
@@ -264,13 +264,13 @@ def select_slice(fuzhu_index):
     :return: 选择的编码器编号
     """
     slice_index=0
-    if fuzhu_index >= 95:
+    if sem_NSSAI >= 95:
         # 95%及以上匹配度选择100编码器
         slice_index = 0
-    elif  85 <= fuzhu_index <95 :
+    elif  85 <= sem_NSSAI <95 :
         # 85%-95%匹配度选择90编码器
         slice_index = 1 
-    elif  75 <= fuzhu_index <85 :
+    elif  75 <= sem_NSSAI <85 :
          # 75%-85%匹配度选择80编码器
         slice_index = 2 
     else:
@@ -317,8 +317,8 @@ def tasks(args): #tasks_num是任务数量，slices_num是切片数量
     for i in range(tasks_num):
         task_list[i].append(i+1) #将任务编号分配到任务列表中
         path= args.__dict__.get('task_{}_vocab'.format(i+1))
-        fuzhu_index = count_duplicate_keys(path) #计算任务的知识匹配度 #计算任务和切片的匹配度，由知识匹配度反应
-        slice_idx = select_slice(fuzhu_index) # 0,1,2,3
+        sem_NSSAI = count_duplicate_keys(path) #计算任务的知识匹配度 #计算任务和切片的匹配度，由知识匹配度反应
+        slice_idx = select_slice(sem_NSSAI) # 0,1,2,3
         slices_list[slice_idx].append(task_list[i][0]) #将任务编号分配到切片中 #slice=[[1,2,3,4],[5,6,7],[8,9,10]]
         task_list[i].append(slice_idx+1)
 
