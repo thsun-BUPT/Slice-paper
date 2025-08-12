@@ -53,7 +53,7 @@ import matplotlib.pyplot as plt
 import pylab as mpl
 mpl.rcParams['font.sans-serif'] = ['SimHei'] # 指定默认字体
 #公式：x(t+1) = w* x(t)+c1*r1*(pbest-x(t))+c2*r2*(gbest-x(t))   w:自身权重因子 c1,c2:学习因子  r1,r2:随机数
-from sem_slice_SS_5TASK import main_compute,main_compute_after
+from emergency_SS_5TASK_semslice import main_compute,main_compute_after
 
 class PSO:
     def __init__(self, dimension, time, size, low, up, v_low, v_high,target_snr):
