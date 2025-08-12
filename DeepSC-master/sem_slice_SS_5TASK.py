@@ -101,7 +101,6 @@ device = torch.device("cuda:1" if torch.cuda.is_available() else "cpu")
 
 tasks_num = 5 # 记得同步修改PSO这里dataresults的任务数
 slices_num = 3
-slices_num_emergency =2
 k_symbol = 10 # 传输符号数，固定在这里修改
 
 args = parser.parse_args()
@@ -305,7 +304,6 @@ def tasks(args): #tasks_num是任务数量，slices_num是切片数量
     Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} #将任务对应的数据预加载
 
     for slice_idx in range(slices_num): #加载DEEPSC系统
-
         checkpoint_path = getattr(args, f'checkpoint_path_{slice_idx + 1}', None)
         if checkpoint_path is None:
             raise ValueError(f"Checkpoint path for slice {slice_idx + 1} not found.")
@@ -408,68 +406,7 @@ def performance(args, SNR, Encoder_idx,Task_idx):
 
     return score1, _
 
-def performance_after(args, SNR, Encoder_idx,Task_idx):
 
-
-    # bleu_score_1gram = BleuScore(0.25, 0.25, 0.25, 0.25)
-
-    net = deepsc_models_after[Encoder_idx]
-
-    StoT = SeqtoText(token_to_idx, end_idx)
-    score = []
-    # score2 = []
-    net.eval()
-    with torch.no_grad():
-        for epoch in range(1):
-            Tx_word = []
-            Rx_word = []
-
-            for snr in range(len(SNR)):
-                word = []
-                target_word = []
-                noise_std = SNR_to_noise(SNR[snr])
-
-                for sents in task_data_set[Task_idx]:
-
-                    sents = sents.to(device)
-                    # src = batch.src.transpose(0, 1)[:1]
-                    target = sents
-
-                    out,_ = greedy_decode(net, sents, noise_std, args.MAX_LENGTH, pad_idx,
-                                        start_idx, args.channel)
-
-                    sentences = out.cpu().numpy().tolist()
-                    result_string = list(map(StoT.sequence_to_text, sentences))
-                    word = word + result_string
-
-                    target_sent = target.cpu().numpy().tolist()
-                    result_string = list(map(StoT.sequence_to_text, target_sent))
-                    target_word = target_word + result_string
-
-                Tx_word.append(word)
-                Rx_word.append(target_word)
-            # print("TX_word",len(Tx_word))
-           
-            #bleu_score = []
-            sim_score = []
-            for sent1, sent2 in zip(Tx_word, Rx_word):
-                # 1-gram
-   
-                #bleu_score.append(bleu_score_1gram.compute_blue_score(sent1, sent2)) # 7*num_sent
-                sim_score.append(similarity.compute_similarity(sent1, sent2)) # 7*num_sent  
-                print("\n sim_score:", np.mean(sim_score))
-       
-            sim_score = np.array(sim_score)
-
-            sim_score = np.mean(sim_score, axis=1)
-
-            score.append(sim_score)
-            print("\n score:",score)
-
-
-    score1 = np.mean(np.array(score), axis=0)
-
-    return score1, _
 
 
 def compute_performance(P,B,K,Encoder_idx,Task_idx):
@@ -499,32 +436,7 @@ def compute_performance(P,B,K,Encoder_idx,Task_idx):
     
     return sim_score[0],total_delay,delay_transmit*(10**3)
 
-def compute_performance_after(P,B,K,Encoder_idx,Task_idx):
-   
-    L=30 #max_length,已经验证过发送的长度是30 115是测试集循环115轮
-    SNR=[]
-    SNR.append(compute_SNR(P,B))
-    #SNR=[0,9,18]
 
-
-    #bleu_score , sim_score = performance(args, SNR, deepsc)
-    sim_score, _  = performance_after(args, SNR, Encoder_idx,Task_idx)
-
-    delay_transmit = transmit_delay(K, L, B, SNR[0])
-    # total_delay = process_delay + delay_transmit   # 包含计算时延的
-    total_delay = 0 + delay_transmit
-    print("\n  ---- ")
-    print("\n P iS ",P)
-    print("\n B iS ",B)
-    print("\n SNR iS ",SNR[0])
-    print("\n total_delay (no process delay) is ",total_delay,"s")
-    # print("process_delay is ",process_delay,"ms")
-    print("\n delay_transmit is ", delay_transmit*(10**3),"ms") 
-    print("\n sim_score is ",sim_score)
-    print("\n -------------\n")
-
-    
-    return sim_score[0],total_delay,delay_transmit*(10**3)
 
 
 
@@ -595,180 +507,7 @@ def main_compute(X):
     print("\n ssimilarity_list is(各切片各任务的ssimilarity为):",ssimilarity_list)
     print("\n ssimilarity_mean_list is(每个切片的ssimilarity为):",ssimilarity_mean_list)
     print("\n S_SE_list is(各切片各任务的S_SE为):",S_SE_list)
-    print("\n S_SE_mean_list is(每个切片的S_SE为):",S_SE_mean_list) 
+    print("\n S_SE_mean_list is(每个切片的S_SE为):",S_SE_mean_list)
     print("\n ------------- \n")
 
-    return sum(ssimilarity_mean_list), ssimilarity_mean_list, tasks_results 
-    #返回的是每个切片的任务的ssimilarity和S-SE的平均值以及任务结果
-
-
-            
-        
-def tasks_after(args):
-    """
-    任务分配
-    """
-    # 任务数量
-    task_list=[[] for _ in range(tasks_num)] # 定义一个任务列表
-    slices_list=[[] for _ in range(slices_num_emergency)] # 定义一个切片列表
-    task_data_set={}
-    deepsc_models=[]
-
-    print('\n ---- 语义切片实验--- \n')
-
-    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} # 将任务对应的数据预加载
-
-    for slice_idx in range(slices_num): # 加载DEEPSC系统
-        checkpoint_path = getattr(args, f'checkpoint_path_{slice_idx + 1}', None)
-        if checkpoint_path is None:
-            raise ValueError(f"Checkpoint path for slice {slice_idx + 1} not found.")
-        
-        """ define optimizer and loss function """
-        deepsc = DeepSC(args.num_layers, num_vocab, num_vocab,
-                num_vocab, num_vocab, args.d_model, args.num_heads,
-                args.dff, 0.1).to(device)
-        
-        """获取最新的模型路径并加载权重 """
-        latest_model_path = get_latest_model_path(checkpoint_path)
-        checkpoint = torch.load(latest_model_path)
-        deepsc.load_state_dict(checkpoint)
-
-        deepsc_models.append(deepsc)
-        print('\n model load! slice {}'.format(slice_idx+1))
-
-    # 定义特殊任务的切片分配
-    special_tasks = {
-        1: 1,
-        2: 1,
-        3: 1,  # 任务3分配到切片1
-        4: 2,
-        5: 2,  # 任务4分配到切片2
-    }
-
-    for i in range(tasks_num):
-        task_id = i + 1
-        
-        # 检查是否为特殊任务
-        if task_id in special_tasks:
-            slice_idx = special_tasks[task_id] - 1  # 转换为0-based索引
-            print(f"任务{task_id}被特殊分配到切片{slice_idx+1}")
-        else:
-            path = args.__dict__.get(f'task_{task_id}_vocab')
-            sem_NSSAI = count_duplicate_keys(path)  # 计算任务的知识匹配度
-            slice_idx = select_slice(sem_NSSAI)     # 0,1,2,3
-
-        task_list[i].append(task_id)           # 将任务编号分配到任务列表
-        task_list[i].append(slice_idx + 1)     # 将切片编号分配到任务列表
-        slices_list[slice_idx].append(task_id) # 将任务添加到对应切片
-
-        # 任务数据下载
-        test_iterator = DataLoader(Datasets[i], batch_size=args.batch_size, num_workers=0,
-                                   pin_memory=True, collate_fn=collate_data)
-        task_data_set[i] = test_iterator
-
-
-
-    print("\n Task List is: ", task_list) 
-    print("\n Slices List is:", slices_list) 
-    print('\n Task Data Set loading')
-    print('\n ---- 实验开始--- \n')
-    return task_list, slices_list, task_data_set, deepsc_models     
-
-
-
-
-
-def encoder_choose(args,task):
-    path= args.__dict__.get('task_{}_vocab'.format(task)) #1 2 3 4 5
-    sem_NSSAI = count_duplicate_keys(path) #计算任务的知识匹配度
-    if sem_NSSAI >= 95:
-        # 95%及以上匹配度选择100编码器
-        encoder = 0
-    elif  85 <= sem_NSSAI < 95 :
-        # 85%-95%匹配度选择90编码器
-        encoder = 1
-    elif  75 <= sem_NSSAI < 85 :
-         # 75%-85%匹配度选择80编码器
-        encoder = 2 
-    else:
-        encoder = 3 # 低于75%匹配度选择70编码器
-    
-    return encoder
-
-
-tasks_list_after,slices_list_after,task_data_set_after,deepsc_models_after = tasks_after(args)
-def main_compute_after(X): 
-
-
-    
-    K = k_symbol
-    ssimilarity = None
-    ssimilarity_list=[[] for _ in range(slices_num_emergency)]
-    ssimilarity_mean_list=[]
-    s_se = None
-    S_SE_list=[[] for _ in range(slices_num_emergency)]
-    S_SE_mean_list=[]
-    args = parser.parse_args()
-
-    #tasks_num是任务数量，slices_num是切片数量
-    tasks_count = 0
-    tasks_results = [{} for _ in range(tasks_num)]
-
-    for i in range(slices_num_emergency):
-    
-        P=X[i]
-        B=X[i+2]
-        # Encoder_idx = i # 任务j使用哪个切片,0,1
-
-        for j in range(len(slices_list_after[i])):
-            Task_idx = slices_list_after[i][j]-1  #任务j使用i切片是第几个任务,0,1,2,3..14
-            tasks_count += 1
-
-            print("\n ----STRAT--\n 切片号：{}，任务号：{}, 进度 {}/{}".format(i,slices_list_after[i][j],tasks_count,tasks_num))
-
-            Encoder_idx = encoder_choose(args,slices_list_after[i][j]) # 选择编码器
-            sim_score,total_delay,delay_transmit = compute_performance_after(P,B,K,Encoder_idx,Task_idx)
-            
-            ssimilarity = sim_score #ssimilarity是置0的
-            if 0<= Task_idx <=2:
-                if sim_score < args.sim_threshold: #高相似任务
-                    ssimilarity=0
-            if 3<= Task_idx <=4:
-                if delay_transmit > args.delay_threshold: #高实时任 务
-                    ssimilarity=0
-                
-
-            s_se_socre = sim_score/ K
-            s_se = ssimilarity / K  #S_SE是置0的
-            print("\n s_se_socre is ",s_se_socre)
-            print("\n -------------\n")
-            print("****SS Is:{} ******\n".format(ssimilarity))
-            print("****Semantic Spectral efficiency Is:{} I/L ******\n".format(s_se)) 
-            
-         
-            ssimilarity_list[i].append(ssimilarity)
-            S_SE_list[i].append(s_se)
-            tasks_results[Task_idx] = {
-                "Task_id": Task_idx, 
-                "Slice_id": slices_list_after[i][j], 
-                "Similarity": sim_score,
-                "Delay": delay_transmit,
-                "S-SE": s_se_socre
-            }
-
-        ssimilarity_mean = np.mean(ssimilarity_list[i])
-        ssimilarity_mean_list.append(ssimilarity_mean)
-        S_SE_mean = np.mean(S_SE_list[i])
-        S_SE_mean_list.append(S_SE_mean)
-    print("\n ssimilarity_list is(各切片各任务的ssimilarity为):",ssimilarity_list)
-    print("\n ssimilarity_mean_list is(每个切片的ssimilarity为):",ssimilarity_mean_list)
-    print("\n S_SE_list is(各切片各任务的S_SE为):",S_SE_list)
-    print("\n S_SE_mean_list is(每个切片的S_SE为):",S_SE_mean_list) 
-    print("\n ------------- \n")
-
-    return sum(ssimilarity_mean_list), ssimilarity_mean_list, tasks_results 
-    #返回的是每个切片的任务的ssimilarity和S-SE的平均值以及任务结果
-    
-            
-        
-        
+    return sum(ssimilarity_mean_list), ssimilarity_mean_list, tasks_results
