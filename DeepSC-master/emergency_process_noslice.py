@@ -11,7 +11,7 @@ class Logger(object):
     def write(self, message):
   
         if "searching:" not in message.strip():
-            if message.strip():  # 只写入非空内容
+            if message.strip(): 
                 self.terminal.write(message)
                 self.log.write(message)
 
@@ -332,7 +332,7 @@ def tasks_after(args,task_list):
         if 1 in encoder_idxs and 2 in encoder_idxs and 3 in encoder_idxs:
             break
 
-    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} #将任务对应的数据预加载
+    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} 
 
     for slice_idx in range(slices_num):
   
@@ -467,7 +467,7 @@ def performance_after(args, SNR, Encoder_idx,Task_idx):
                 for sents in task_data_set[Task_idx]:
 
                     sents = sents.to(device)
-                    # src = batch.src.transpose(0, 1)[:1]
+ 
                     target = sents
 
                     out,_ = greedy_decode(net, sents, noise_std, args.MAX_LENGTH, pad_idx,
@@ -579,8 +579,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     epoch = 10
-    P_total = 1 #w
-    B_total = 2 #MHz
+    P_total = 1 
+    B_total = 2 
     k = 10
     total_tasks_list=[[] for _ in range(epoch)] 
     
