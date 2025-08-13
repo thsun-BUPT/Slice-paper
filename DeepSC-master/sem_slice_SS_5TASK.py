@@ -5,7 +5,6 @@ import torch
 import argparse
 import pickle
 import numpy as np
-#from dataset import EurDataset, collate_data
 from models.transceiver import DeepSC
 from torch.utils.data import DataLoader
 from torch.utils.data import Dataset
@@ -21,7 +20,6 @@ from w3lib.html import remove_tags
 from utils import *
 from models.transceiver import DeepSC
 
-#用1202的70%别用1201的了
 
 
 import os
@@ -46,36 +44,23 @@ parser.add_argument('--checkpoint-path_3', default='checkpoints/1201/deepsc-AWGN
 #当前:
 parser.add_argument('--task_1_vocab', default='./europarl/vocab_en.json', type=str)
 parser.add_argument('--task_2_vocab', default='./europarl/vocab_en.json', type=str)
-# parser.add_argument('--task_3_vocab', default='./europarl/vocab_en.json', type=str)
-# parser.add_argument('--task_4_vocab', default='./europarl/vocab_en.json', type=str)
-# parser.add_argument('--task_5_vocab', default='./europarl/vocab_en.json', type=str)
-# parser.add_argument('--task_6_vocab', default='./europarl/vocab_en.json', type=str)
+
 parser.add_argument('--task_3_vocab', default='./europarl/vocab_en90%.json', type=str)
 parser.add_argument('--task_4_vocab', default='./europarl/vocab_en90%.json', type=str)
-# parser.add_argument('--task_9_vocab', default='./europarl/vocab_en90%.json', type=str)
-# parser.add_argument('--task_10_vocab', default='./europarl/vocab_en90%.json', type=str)
-# parser.add_argument('--task_11_vocab', default='./europarl/vocab_en90%.json', type=str)
+
 parser.add_argument('--task_5_vocab', default='./europarl/vocab_en80%.json', type=str)
-# parser.add_argument('--task_13_vocab', default='./europarl/vocab_en80%.json', type=str)
-# parser.add_argument('--task_14_vocab', default='./europarl/vocab_en80%.json', type=str)
-# parser.add_argument('--task_15_vocab', default='./europarl/vocab_en80%.json', type=str)
+
 
 
 parser.add_argument('--task_1', default='./europarl/test_data_en.pkl', type=str)
 parser.add_argument('--task_2', default='./europarl/test_data_en.pkl', type=str)
-# parser.add_argument('--task_3', default='./europarl/test_data_en.pkl', type=str)
-# parser.add_argument('--task_4', default='./europarl/test_data_en.pkl', type=str)
-# parser.add_argument('--task_5', default='./europarl/test_data_en.pkl', type=str)
-# parser.add_argument('--task_6', default='./europarl/test_data_en.pkl', type=str)
+
 parser.add_argument('--task_3', default='./europarl/test_data-en90%.pkl', type=str)
 parser.add_argument('--task_4', default='./europarl/test_data-en90%.pkl', type=str)
-# parser.add_argument('--task_9', default='./europarl/test_data-en90%.pkl', type=str)
-# parser.add_argument('--task_10', default='./europarl/test_data-en90%.pkl', type=str)
-# parser.add_argument('--task_11', default='./europarl/test_data-en90%.pkl', type=str)
+
 parser.add_argument('--task_5', default='./europarl/test_data-en80%.pkl', type=str)
-# parser.add_argument('--task_13', default='./europarl/test_data-en80%.pkl', type=str)
-# parser.add_argument('--task_14', default='./europarl/test_data-en80%.pkl', type=str)
-# parser.add_argument('--task_15', default='./europarl/test_data-en80%.pkl', type=str)
+
+
 
 
 parser.add_argument('--vocab-file', default='europarl/vocab_en.json', type=str)
@@ -99,9 +84,9 @@ parser.add_argument('--delay_threshold',default= 0.13,type = float) #ms
 
 device = torch.device("cuda:1" if torch.cuda.is_available() else "cpu")
 
-tasks_num = 5 # 记得同步修改PSO这里dataresults的任务数
+tasks_num = 5 
 slices_num = 3
-k_symbol = 10 # 传输符号数，固定在这里修改
+k_symbol = 10 
 
 args = parser.parse_args()
 args.vocab_file = './' + args.vocab_file 
@@ -158,8 +143,8 @@ class Similarity():
         vector1 = normalize(vector1, axis=0, norm='max')
         vector2 = normalize(vector2, axis=0, norm='max')
 
-        dot = np.diag(np.matmul(vector1, vector2.T))  # a*b
-        a = np.diag(np.matmul(vector1, vector1.T))  # a*a
+        dot = np.diag(np.matmul(vector1, vector2.T))  
+        a = np.diag(np.matmul(vector1, vector1.T))  
         b = np.diag(np.matmul(vector2, vector2.T))
 
         a = np.sqrt(a)
@@ -199,7 +184,7 @@ def get_latest_model_path(encoder_dir):
     for fn in os.listdir(encoder_dir):
         if not fn.endswith('.pth'):
             continue
-        idx = int(os.path.splitext(fn)[0].split('_')[-1])  # 提取索引
+        idx = int(os.path.splitext(fn)[0].split('_')[-1])  
         model_paths.append((os.path.join(encoder_dir, fn), idx))
 
     if not model_paths:
@@ -211,26 +196,25 @@ def get_latest_model_path(encoder_dir):
     return latest_model_path
 
 def collate_data(batch):
-    #collate_data函数用于整理一批数据（通常是一个批次的句子序列），
-    # 使其格式统一，便于后续在深度学习模型中的处理。它主要完成的功能是对批次中的句子进行填充，使所有句子长度相同，并将处理后的结果转换为 PyTorch 张量。
+
     batch_size = len(batch)
-    max_len = max(map(lambda x: len(x), batch))   # get the max length of sentence in current batch
-    #lambda构造一个匿名函数
+    max_len = max(map(lambda x: len(x), batch))   
+
     sents = np.zeros((batch_size, max_len), dtype=np.int64)
     sort_by_len = sorted(batch, key=lambda x: len(x), reverse=True)
 
     for i, sent in enumerate(sort_by_len):
         length = len(sent)
-        sents[i, :length] = sent  # padding the questions
+        sents[i, :length] = sent  
 
     return  torch.from_numpy(sents)
 
 
-#现在写SNR函数，用于计算信噪比，
+
 def compute_SNR(P,B):
-    N0=-114.45 #dbm/Hz(孙老师论文)
-    #N0=-174 #dbm/Hz
-    N0=10**(N0/10)*(10**(-3))#W/Hz
+    N0=-114.45
+
+    N0=10**(N0/10)*(10**(-3))
 
     d=3000 #m
     #P是w，B是MHz
@@ -241,7 +225,7 @@ def compute_SNR(P,B):
 
 
 def transmit_delay(k,L,B,SNR):
-    #SNR是分贝，转换一下
+
     SNR = 10**(SNR/10)
     C= B*(10**6) * math.log2(1+SNR)
     t=k*L/C
@@ -256,7 +240,7 @@ def count_duplicate_keys(file2_path):
     with open(file2_path, 'r') as f2:
         data2 = json.load(f2)
 
-    set1 = set(data1.get("token_to_idx", {}).keys()) #original data
+    set1 = set(data1.get("token_to_idx", {}).keys()) 
     set2 = set(data2.get("token_to_idx", {}).keys())
 
     common_keys = set1 & set2
@@ -272,38 +256,36 @@ def select_slice(sem_NSSAI):
     """
     slice_index=0
     if sem_NSSAI >= 95:
-        # 95%及以上匹配度选择100编码器
+
         slice_index = 0
     elif  85 <= sem_NSSAI < 95 :
-        # 85%-95%匹配度选择90编码器
+
         slice_index = 1
     elif  75 <= sem_NSSAI < 85 :
-         # 75%-85%匹配度选择80编码器
+
         slice_index = 2 
     else:
-        slice_index = 3 # 低于75%匹配度选择70编码器
+        slice_index = 3 
     return slice_index
 
 
 
 '''  主要函数  '''
 
-def tasks(args): #tasks_num是任务数量，slices_num是切片数量
+def tasks(args):
     """
     任务分配
     """
-    #思路是：先将编码器放到不同的切片中，然后将任务分配到不同的切片中
-    # 任务数量
-    task_list=[[] for _ in range(tasks_num)] #定义一个任务列表
-    slices_list=[[] for _ in range(slices_num)] #定义一个切片列表
+    task_list=[[] for _ in range(tasks_num)] 
+    slices_list=[[] for _ in range(slices_num)] 
     task_data_set={}
     deepsc_models={}
 
     print('\n ---- 语义切片实验--- \n')
 
-    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} #将任务对应的数据预加载
+    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} 
 
-    for slice_idx in range(slices_num): #加载DEEPSC系统
+    for slice_idx in range(slices_num): 
         checkpoint_path = getattr(args, f'checkpoint_path_{slice_idx + 1}', None)
         if checkpoint_path is None:
             raise ValueError(f"Checkpoint path for slice {slice_idx + 1} not found.")
@@ -322,21 +304,21 @@ def tasks(args): #tasks_num是任务数量，slices_num是切片数量
         print('\n model load! slice {}'.format(slice_idx+1))
 
     for i in range(tasks_num):
-        task_list[i].append(i+1) #将任务编号分配到任务列表中
+        task_list[i].append(i+1) 
         path= args.__dict__.get('task_{}_vocab'.format(i+1))
-        sem_NSSAI = count_duplicate_keys(path) #计算任务的知识匹配度
-        slice_idx = select_slice(sem_NSSAI) # 0,1,2,3
-        slices_list[slice_idx].append(task_list[i][0]) #将任务编号分配到切片中 #slice=[[1,2,3,4],[5,6,7],[8,9,10]]
+        sem_NSSAI = count_duplicate_keys(path) 
+        slice_idx = select_slice(sem_NSSAI) 
+        slices_list[slice_idx].append(task_list[i][0]) 
         task_list[i].append(slice_idx+1)
 
-        # 任务数据下载
+     
         test_iterator = DataLoader(Datasets[i], batch_size=args.batch_size, num_workers=0,
                                    pin_memory=True, collate_fn=collate_data)
         task_data_set[i] = test_iterator
 
 
-    print("\n Task List is: ",task_list) #[[1, 1],[2,2],[3,3],[4,1],[5,2],[6,3],[7,1][8,2],[9,3][10,1]]
-    print("\n Slices List is:",slices_list) #[[1, 4, 7, 10], [2, 5, 8], [3, 6, 9]]
+    print("\n Task List is: ",task_list) 
+    print("\n Slices List is:",slices_list) 
     print('\n Task Data Set loading')
     print('\n ---- 实验开始--- \n')
     return task_list,slices_list,task_data_set,deepsc_models
@@ -390,8 +372,8 @@ def performance(args, SNR, Encoder_idx,Task_idx):
             for sent1, sent2 in zip(Tx_word, Rx_word):
                 # 1-gram
    
-                #bleu_score.append(bleu_score_1gram.compute_blue_score(sent1, sent2)) # 7*num_sent
-                sim_score.append(similarity.compute_similarity(sent1, sent2)) # 7*num_sent  
+                #bleu_score.append(bleu_score_1gram.compute_blue_score(sent1, sent2)) 
+                sim_score.append(similarity.compute_similarity(sent1, sent2))  
                 print("\n sim_score:", np.mean(sim_score))
        
             sim_score = np.array(sim_score)
@@ -411,24 +393,22 @@ def performance(args, SNR, Encoder_idx,Task_idx):
 
 def compute_performance(P,B,K,Encoder_idx,Task_idx):
    
-    L=30 #max_length,已经验证过发送的长度是30 115是测试集循环115轮
+    L=30 
     SNR=[]
     SNR.append(compute_SNR(P,B))
-    #SNR=[0,9,18]
 
 
-    #bleu_score , sim_score = performance(args, SNR, deepsc)
+
+
     sim_score, _  = performance(args, SNR, Encoder_idx,Task_idx)
 
     delay_transmit = transmit_delay(K, L, B, SNR[0])
-    # total_delay = process_delay + delay_transmit   # 包含计算时延的
     total_delay = 0 + delay_transmit
     print("\n  ---- ")
     print("\n P iS ",P)
     print("\n B iS ",B)
     print("\n SNR iS ",SNR[0])
     print("\n total_delay (no process delay) is ",total_delay,"s")
-    # print("process_delay is ",process_delay,"ms")
     print("\n delay_transmit is ", delay_transmit*(10**3),"ms") 
     print("\n sim_score is ",sim_score)
     print("\n -------------\n")
@@ -455,7 +435,7 @@ def main_compute(X):
     S_SE_mean_list=[]
     args = parser.parse_args()
 
-    #tasks_num是任务数量，slices_num是切片数量
+  
     tasks_count = 0
     tasks_results = [{} for _ in range(tasks_num)]
 
@@ -463,27 +443,27 @@ def main_compute(X):
     
         P=X[i]
         B=X[i+3]
-        Encoder_idx = i # 任务j使用哪个切片,0,1,2
+        Encoder_idx = i 
 
         for j in range(len(slices_list[i])):
-            Task_idx = slices_list[i][j]-1  #任务j使用i切片是第几个任务,0,1,2,3..14
+            Task_idx = slices_list[i][j]-1  
             tasks_count += 1
 
             print("\n ----STRAT--\n 切片号：{}，任务号：{}, 进度 {}/{}".format(i,slices_list[i][j],tasks_count,tasks_num))
             
             sim_score,total_delay,delay_transmit = compute_performance(P,B,K,Encoder_idx,Task_idx)
             
-            ssimilarity = sim_score #ssimilarity是置0的
+            ssimilarity = sim_score 
             if 0<= Task_idx <=2:
-                if sim_score < args.sim_threshold: #高相似任务
+                if sim_score < args.delay_threshold:
                     ssimilarity=0
             if 3<= Task_idx <=4:
-                if delay_transmit > args.delay_threshold: #高实时任务
+                if delay_transmit > args.delay_threshold: 
                     ssimilarity=0
                 
 
             s_se_socre = sim_score/ K
-            s_se = ssimilarity / K  #S_SE是置0的
+            s_se = ssimilarity / K  
             print("\n s_se_socre is ",s_se_socre)
             print("\n -------------\n")
             print("****SS Is:{} ******\n".format(ssimilarity))
