@@ -13,10 +13,10 @@ from tqdm import tqdm
 from sklearn.preprocessing import normalize
 from tensorflow import keras
 from bert4keras.backend import keras
-from bert4keras.bert import build_bert_model # type: ignore
-from bert4keras.tokenizer import Tokenizer # type: ignore
+from bert4keras.bert import build_bert_model 
+from bert4keras.tokenizer import Tokenizer 
 from w3lib.html import remove_tags
-#from performance import performance
+
 from utils import *
 from models.transceiver import DeepSC
 
@@ -41,7 +41,7 @@ parser.add_argument('--checkpoint-path_2', default='checkpoints/1201/deepsc-AWGN
 parser.add_argument('--checkpoint-path_3', default='checkpoints/1201/deepsc-AWGN-en80%_layer3', type=str)
 
 
-#当前:
+
 parser.add_argument('--task_1_vocab', default='./europarl/vocab_en.json', type=str)
 parser.add_argument('--task_2_vocab', default='./europarl/vocab_en.json', type=str)
 
@@ -77,7 +77,7 @@ parser.add_argument('--bert-config-path', default='./cased_L-12_H-768_A-12/bert_
 parser.add_argument('--bert-checkpoint-path', default='./cased_L-12_H-768_A-12/bert_model.ckpt', type = str)
 parser.add_argument('--bert-dict-path', default='./cased_L-12_H-768_A-12/vocab.txt', type = str)
 
-# 阈值设置
+
 parser.add_argument('--sim_threshold',default= 0.6,type = float)
 parser.add_argument('--delay_threshold',default= 0.13,type = float) #ms
 
@@ -190,7 +190,7 @@ def get_latest_model_path(encoder_dir):
     if not model_paths:
         raise FileNotFoundError(f"No .pth files found in {encoder_dir}")
     
-    model_paths.sort(key=lambda x: x[1])  # sort the image by the idx
+    model_paths.sort(key=lambda x: x[1]) 
 
     latest_model_path, _ = model_paths[-1]
     return latest_model_path
@@ -217,10 +217,10 @@ def compute_SNR(P,B):
     N0=10**(N0/10)*(10**(-3))
 
     d=3000 #m
-    #P是w，B是MHz
+ 
     SNR = P/(B*(10**6)*(d**2)*N0)
     SNR = 10*np.log10(SNR)
-    #算出来的是分贝
+
     return SNR
 
 
@@ -328,13 +328,13 @@ def tasks(args):
 def performance(args, SNR, Encoder_idx,Task_idx):
 
 
-    # bleu_score_1gram = BleuScore(0.25, 0.25, 0.25, 0.25)
+
 
     net = deepsc_models[Encoder_idx]
 
     StoT = SeqtoText(token_to_idx, end_idx)
     score = []
-    # score2 = []
+
     net.eval()
     with torch.no_grad():
         for epoch in range(1):
@@ -349,7 +349,7 @@ def performance(args, SNR, Encoder_idx,Task_idx):
                 for sents in task_data_set[Task_idx]:
 
                     sents = sents.to(device)
-                    # src = batch.src.transpose(0, 1)[:1]
+          
                     target = sents
 
                     out,_ = greedy_decode(net, sents, noise_std, args.MAX_LENGTH, pad_idx,
@@ -365,9 +365,8 @@ def performance(args, SNR, Encoder_idx,Task_idx):
 
                 Tx_word.append(word)
                 Rx_word.append(target_word)
-            # print("TX_word",len(Tx_word))
-           
-            #bleu_score = []
+          
+  
             sim_score = []
             for sent1, sent2 in zip(Tx_word, Rx_word):
                 # 1-gram
