@@ -5,7 +5,7 @@ import torch
 import argparse
 import pickle
 import numpy as np
-#from dataset import EurDataset, collate_data
+
 from models.transceiver import DeepSC
 from torch.utils.data import DataLoader
 from torch.utils.data import Dataset
@@ -14,14 +14,13 @@ from tqdm import tqdm
 from sklearn.preprocessing import normalize
 from tensorflow import keras
 from bert4keras.backend import keras
-from bert4keras.bert import build_bert_model # type: ignore
-from bert4keras.tokenizer import Tokenizer # type: ignore
+from bert4keras.bert import build_bert_model 
+from bert4keras.tokenizer import Tokenizer 
 from w3lib.html import remove_tags
-#from performance import performance
+
 from utils import *
 from models.transceiver import DeepSC
-#这个是随机的
-#用1202的70%别用1201的了
+
 
 
 import os
@@ -43,7 +42,7 @@ parser.add_argument('--checkpoint-path_2', default='checkpoints/1201/deepsc-AWGN
 parser.add_argument('--checkpoint-path_3', default='checkpoints/1201/deepsc-AWGN-en80%_layer3', type=str)
 
 
-#当前:
+
 parser.add_argument('--task_1_vocab', default='./europarl/vocab_en.json', type=str)
 parser.add_argument('--task_2_vocab', default='./europarl/vocab_en.json', type=str)
 parser.add_argument('--task_3_vocab', default='./europarl/vocab_en.json', type=str)
@@ -85,16 +84,16 @@ parser.add_argument('--bert-config-path', default='./cased_L-12_H-768_A-12/bert_
 parser.add_argument('--bert-checkpoint-path', default='./cased_L-12_H-768_A-12/bert_model.ckpt', type = str)
 parser.add_argument('--bert-dict-path', default='./cased_L-12_H-768_A-12/vocab.txt', type = str)
 
-# 阈值设置
+
 parser.add_argument('--sim_threshold',default= 0.6,type = float)
-parser.add_argument('--delay_threshold',default= 0.13,type = float) #ms
+parser.add_argument('--delay_threshold',default= 0.13,type = float) 
 
 
 device = torch.device("cuda:1" if torch.cuda.is_available() else "cpu")
 
-tasks_num = 10 # 记得同步修改PSO这里dataresults的任务数
+tasks_num = 10 
 slices_num = 3
-k_symbol = 10 # 传输符号数，固定在这里修改
+k_symbol = 10 
 
 args = parser.parse_args()
 args.vocab_file = './' + args.vocab_file 
@@ -151,8 +150,8 @@ class Similarity():
         vector1 = normalize(vector1, axis=0, norm='max')
         vector2 = normalize(vector2, axis=0, norm='max')
 
-        dot = np.diag(np.matmul(vector1, vector2.T))  # a*b
-        a = np.diag(np.matmul(vector1, vector1.T))  # a*a
+        dot = np.diag(np.matmul(vector1, vector2.T))  
+        a = np.diag(np.matmul(vector1, vector1.T))  
         b = np.diag(np.matmul(vector2, vector2.T))
 
         a = np.sqrt(a)
@@ -192,49 +191,48 @@ def get_latest_model_path(encoder_dir):
     for fn in os.listdir(encoder_dir):
         if not fn.endswith('.pth'):
             continue
-        idx = int(os.path.splitext(fn)[0].split('_')[-1])  # 提取索引
+        idx = int(os.path.splitext(fn)[0].split('_')[-1])   
         model_paths.append((os.path.join(encoder_dir, fn), idx))
 
     if not model_paths:
         raise FileNotFoundError(f"No .pth files found in {encoder_dir}")
     
-    model_paths.sort(key=lambda x: x[1])  # sort the image by the idx
+    model_paths.sort(key=lambda x: x[1]) 
 
     latest_model_path, _ = model_paths[-1]
     return latest_model_path
 
 def collate_data(batch):
-    #collate_data函数用于整理一批数据（通常是一个批次的句子序列），
-    # 使其格式统一，便于后续在深度学习模型中的处理。它主要完成的功能是对批次中的句子进行填充，使所有句子长度相同，并将处理后的结果转换为 PyTorch 张量。
+  
     batch_size = len(batch)
-    max_len = max(map(lambda x: len(x), batch))   # get the max length of sentence in current batch
-    #lambda构造一个匿名函数
+    max_len = max(map(lambda x: len(x), batch))   
+
     sents = np.zeros((batch_size, max_len), dtype=np.int64)
     sort_by_len = sorted(batch, key=lambda x: len(x), reverse=True)
 
     for i, sent in enumerate(sort_by_len):
         length = len(sent)
-        sents[i, :length] = sent  # padding the questions
+        sents[i, :length] = sent  
 
     return  torch.from_numpy(sents)
 
 
-#现在写SNR函数，用于计算信噪比，
-def compute_SNR(P,B):
-    N0=-114.45 #dbm/Hz(孙老师论文)
-    #N0=-174 #dbm/Hz
-    N0=10**(N0/10)*(10**(-3))#W/Hz
 
-    d=3000 #m
-    #P是w，B是MHz
+def compute_SNR(P,B):
+    N0=-114.45 
+ 
+    N0=10**(N0/10)*(10**(-3))
+
+    d=3000 
+
     SNR = P/(B*(10**6)*(d**2)*N0)
     SNR = 10*np.log10(SNR)
-    #算出来的是分贝
+
     return SNR
 
 
 def transmit_delay(k,L,B,SNR):
-    #SNR是分贝，转换一下
+
     SNR = 10**(SNR/10)
     C= B*(10**6) * math.log2(1+SNR)
     t=k*L/C
@@ -245,14 +243,13 @@ def transmit_delay(k,L,B,SNR):
 
 '''  主要函数  '''
 
-def tasks(args): #tasks_num是任务数量，slices_num是切片数量
+def tasks(args): 
     """
     任务分配
     """
-    #思路是：先将编码器放到不同的切片中，然后将任务分配到不同的切片中
-    # 任务数量
-    task_list=[[] for _ in range(tasks_num)] #定义一个任务列表
-    slices_list=[[] for _ in range(slices_num)] #定义一个切片列表
+  
+    task_list=[[] for _ in range(tasks_num)] 
+    slices_list=[[] for _ in range(slices_num)] 
     task_data_set={}
     deepsc_models={}
 
@@ -263,9 +260,9 @@ def tasks(args): #tasks_num是任务数量，slices_num是切片数量
         if 1 in encoder_idxs and 2 in encoder_idxs and 3 in encoder_idxs:
             break
 
-    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} #将任务对应的数据预加载
+    Datasets = {i: EurDataset(i, args) for i in range(tasks_num)} 
 
-    for slice_idx in range(slices_num): #加载DEEPSC系统
+    for slice_idx in range(slices_num): 
         checkpoint_path = getattr(args, f'checkpoint_path_{slice_idx + 1}', None)
         if checkpoint_path is None:
             raise ValueError(f"Checkpoint path for slice {slice_idx + 1} not found.")
@@ -284,24 +281,24 @@ def tasks(args): #tasks_num是任务数量，slices_num是切片数量
         print('\n model load! slice {}'.format(slice_idx+1))
 
     for i in range(tasks_num):
-        task_list[i].append(i+1) #将任务编号分配到任务列表中
-        encoder_idx = encoder_idxs[i]  # 1,2,3
+        task_list[i].append(i+1) 
+        encoder_idx = encoder_idxs[i]  
         if encoder_idx == 1:
-            slices_list[0].append(i+1) #将任务编号分配到切片列表中
+            slices_list[0].append(i+1) 
         elif encoder_idx == 2:
             slices_list[1].append(i+1)
         elif encoder_idx == 3:
             slices_list[2].append(i+1)
         task_list[i].append(encoder_idxs[i])
 
-        # 任务数据下载
+   
         test_iterator = DataLoader(Datasets[i], batch_size=args.batch_size, num_workers=0,
                                    pin_memory=True, collate_fn=collate_data)
         task_data_set[i] = test_iterator
 
 
-    print("\n Task List is: ",task_list) #[[1, 1],[2,2],[3,3],[4,1],[5,2],[6,3],[7,1][8,2],[9,3][10,1]]
-    print("\n Slices List is:",slices_list) #[[1, 4, 7, 10], [2, 5, 8], [3, 6, 9]]
+    print("\n Task List is: ",task_list) 
+    print("\n Slices List is:",slices_list)
     print('\n Task Data Set loading')
     print('\n ---- 实验开始--- \n')
     return task_list,slices_list,task_data_set,deepsc_models
@@ -311,13 +308,12 @@ def tasks(args): #tasks_num是任务数量，slices_num是切片数量
 def performance(args, SNR, Encoder_idx,Task_idx):
 
 
-    # bleu_score_1gram = BleuScore(0.25, 0.25, 0.25, 0.25)
 
     net = deepsc_models[Encoder_idx]
 
     StoT = SeqtoText(token_to_idx, end_idx)
     score = []
-    # score2 = []
+
     net.eval()
     with torch.no_grad():
         for epoch in range(1):
@@ -332,7 +328,7 @@ def performance(args, SNR, Encoder_idx,Task_idx):
                 for sents in task_data_set[Task_idx]:
 
                     sents = sents.to(device)
-                    # src = batch.src.transpose(0, 1)[:1]
+            
                     target = sents
 
                     out,_ = greedy_decode(net, sents, noise_std, args.MAX_LENGTH, pad_idx,
@@ -348,15 +344,12 @@ def performance(args, SNR, Encoder_idx,Task_idx):
 
                 Tx_word.append(word)
                 Rx_word.append(target_word)
-            # print("TX_word",len(Tx_word))
-           
-            #bleu_score = []
+
+     
             sim_score = []
             for sent1, sent2 in zip(Tx_word, Rx_word):
-                # 1-gram
-   
-                #bleu_score.append(bleu_score_1gram.compute_blue_score(sent1, sent2)) # 7*num_sent
-                sim_score.append(similarity.compute_similarity(sent1, sent2)) # 7*num_sent  
+             
+                sim_score.append(similarity.compute_similarity(sent1, sent2))   
                 print("\n sim_score:", np.mean(sim_score))
        
             sim_score = np.array(sim_score)
@@ -379,21 +372,18 @@ def compute_performance(P,B,K,Encoder_idx,Task_idx):
     L=30
     SNR=[]
     SNR.append(compute_SNR(P,B))
-    #SNR=[0,9,18]
 
-
-    #bleu_score , sim_score = performance(args, SNR, deepsc)
     sim_score, _  = performance(args, SNR, Encoder_idx,Task_idx)
 
     delay_transmit = transmit_delay(K, L, B, SNR[0])
-    # total_delay = process_delay + delay_transmit   # 包含计算时延的
+
     total_delay = 0 + delay_transmit
     print("\n  ---- ")
     print("\n P iS ",P)
     print("\n B iS ",B)
     print("\n SNR iS ",SNR[0])
     print("\n total_delay (no process delay) is ",total_delay,"s")
-    # print("process_delay is ",process_delay,"ms")
+ 
     print("\n delay_transmit is ", delay_transmit*(10**3),"ms") 
     print("\n sim_score is ",sim_score)
     print("\n -------------\n")
@@ -420,7 +410,7 @@ def main_compute(X):
     S_SE_mean_list=[]
     args = parser.parse_args()
 
-    #tasks_num是任务数量，slices_num是切片数量
+
     tasks_count = 0
     tasks_results = [{} for _ in range(tasks_num)]
 
@@ -428,27 +418,27 @@ def main_compute(X):
     
         P=X[i]
         B=X[i+3]
-        Encoder_idx = i # 任务j使用哪个切片,0,1,2
+        Encoder_idx = i 
 
         for j in range(len(slices_list[i])):
-            Task_idx = slices_list[i][j]-1  #任务j使用i切片是第几个任务,0,1,2,3..9
+            Task_idx = slices_list[i][j]-1 
             tasks_count += 1
 
             print("\n ----STRAT--\n 切片号：{}，任务号：{}, 进度 {}/{}".format(i,slices_list[i][j],tasks_count,tasks_num))
             
             sim_score,total_delay,delay_transmit = compute_performance(P,B,K,Encoder_idx,Task_idx)
             
-            ssimilarity = sim_score #ssimilarity是置0的
+            ssimilarity = sim_score 
             if 0<= Task_idx <=6:
-                if sim_score < args.sim_threshold: #高相似任务
+                if sim_score < args.sim_threshold: 
                     ssimilarity=0
             if 7<= Task_idx <=9:
-                if delay_transmit > args.delay_threshold: #高实时任务
+                if delay_transmit > args.delay_threshold: 
                     ssimilarity=0
                 
 
             s_se_socre = sim_score/ K
-            s_se = ssimilarity / K  #S_SE是置0的
+            s_se = ssimilarity / K  
             print("\n s_se_socre is ",s_se_socre)
             print("\n -------------\n")
             print("****SS Is:{} ******\n".format(ssimilarity))
