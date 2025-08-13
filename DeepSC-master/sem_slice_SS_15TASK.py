@@ -258,21 +258,21 @@ def count_duplicate_keys(file2_path):
     knowledge_match= 100*len(common_keys)/len(set1)
     return knowledge_match
 
-def select_slice(matching_degree):
+def select_slice(sem_NSSAI):
     """
     根据知识匹配度选择编码器。
     
-    :param matching_degree: 知识匹配度百分比
+    :param sem_NSSAI: 知识匹配度百分比
     :return: 选择的编码器编号
     """
     slice_index=0
-    if matching_degree >= 95:
+    if sem_NSSAI >= 95:
 
         slice_index = 0
-    elif  85 <= matching_degree <95 :
+    elif  85 <= sem_NSSAI <95 :
   
         slice_index = 1 
-    elif  75 <= matching_degree <85 :
+    elif  75 <= sem_NSSAI <85 :
       
         slice_index = 2 
     else:
@@ -318,8 +318,8 @@ def tasks(args):
     for i in range(tasks_num):
         task_list[i].append(i+1) 
         path= args.__dict__.get('task_{}_vocab'.format(i+1))
-        knowledge_match_degree = count_duplicate_keys(path) 
-        slice_idx = select_slice(knowledge_match_degree) 
+        sem_NSSAI = count_duplicate_keys(path) 
+        slice_idx = select_slice(sem_NSSAI) 
         slices_list[slice_idx].append(task_list[i][0]) 
         task_list[i].append(slice_idx+1)
 
