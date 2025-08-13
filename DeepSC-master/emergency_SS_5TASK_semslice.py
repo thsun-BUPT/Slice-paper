@@ -268,6 +268,20 @@ def select_slice(sem_NSSAI):
     return slice_index
 
 
+def select_slice_after(sem_NSSAI,type):
+    slice_index=1
+    if sem_NSSAI >= 95:
+    
+        slice_index = 0
+    elif  85 <= sem_NSSAI < 95 and type=="HF" :
+
+        slice_index = 0
+    elif  75 <= sem_NSSAI < 85 and type=="RT" :
+  
+        slice_index = 1
+    else:
+        slice_index = 1 
+    return slice_index
 
 
 def tasks(args): 
@@ -498,6 +512,7 @@ def compute_performance_after(P,B,K,Encoder_idx,Task_idx):
 
 
 tasks_list,slices_list,task_data_set,deepsc_models = tasks(args)
+
 similarity = Similarity(args.bert_config_path, args.bert_checkpoint_path, args.bert_dict_path)
 
 def main_compute(X): 
@@ -603,34 +618,29 @@ def tasks_after(args):
         deepsc_models.append(deepsc)
         print('\n model load! slice {}'.format(slice_idx+1))
 
-    special_tasks = {
-        1: 1,
-        2: 1,
-        3: 1,  
-        4: 2,
-        5: 2,  
-    }
 
+    task_type={
+        0: 'HF',
+        1: 'HF',
+        2: 'HF',
+        3: 'RT',
+        4: 'RT'
+    }   
     for i in range(tasks_num):
-        task_id = i + 1
-        
-     
-        if task_id in special_tasks:
-            slice_idx = special_tasks[task_id] - 1 
-            print(f"任务{task_id}被特殊分配到切片{slice_idx+1}")
-        else:
-            path = args.__dict__.get(f'task_{task_id}_vocab')
-            sem_NSSAI = count_duplicate_keys(path)  
-            slice_idx = select_slice(sem_NSSAI)     
-
-        task_list[i].append(task_id)           
-        task_list[i].append(slice_idx + 1)     
-        slices_list[slice_idx].append(task_id) 
+        task_list[i].append(i+1) 
+        path= args.__dict__.get('task_{}_vocab'.format(i+1))
+        sem_NSSAI = count_duplicate_keys(path) 
+        slice_idx = select_slice_after(sem_NSSAI,task_type[i]) 
+        slices_list[slice_idx].append(task_list[i][0]) 
+        task_list[i].append(slice_idx+1)
+ 
 
     
         test_iterator = DataLoader(Datasets[i], batch_size=args.batch_size, num_workers=0,
                                    pin_memory=True, collate_fn=collate_data)
         task_data_set[i] = test_iterator
+
+    
 
 
 
