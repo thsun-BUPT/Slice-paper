@@ -79,7 +79,7 @@ parser.add_argument('--bert-dict-path', default='./cased_L-12_H-768_A-12/vocab.t
 
 
 parser.add_argument('--sim_threshold',default= 0.6,type = float)
-parser.add_argument('--delay_threshold',default= 0.13,type = float) #ms
+parser.add_argument('--delay_threshold',default= 0.13,type = float) 
 
 
 device = torch.device("cuda:1" if torch.cuda.is_available() else "cpu")
@@ -108,7 +108,7 @@ class Similarity():
         self.model1 = build_bert_model(config_path, checkpoint_path, with_pool=True)
         self.model = keras.Model(inputs=self.model1.input,
                                  outputs=self.model1.get_layer('Encoder-11-FeedForward-Norm').output)
-        # build tokenizer
+  
         self.tokenizer = Tokenizer(dict_path, do_lower_case=True)
         
     def compute_similarity(self, real, predicted):
@@ -216,7 +216,7 @@ def compute_SNR(P,B):
 
     N0=10**(N0/10)*(10**(-3))
 
-    d=3000 #m
+    d=3000 
  
     SNR = P/(B*(10**6)*(d**2)*N0)
     SNR = 10*np.log10(SNR)
@@ -369,9 +369,7 @@ def performance(args, SNR, Encoder_idx,Task_idx):
   
             sim_score = []
             for sent1, sent2 in zip(Tx_word, Rx_word):
-                # 1-gram
-   
-                #bleu_score.append(bleu_score_1gram.compute_blue_score(sent1, sent2)) 
+               
                 sim_score.append(similarity.compute_similarity(sent1, sent2))  
                 print("\n sim_score:", np.mean(sim_score))
        
